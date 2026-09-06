@@ -3,13 +3,13 @@ import os
 import shutil
 from langchain_community.document_loaders import PyPDFDirectoryLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain.schema.document import Document
+from langchain_core.documents import Document
 from get_embedding_function import get_embedding_function
 from langchain_chroma import Chroma
 
 
 CHROMA_PATH = "chroma"
-DATA_PATH = "data"
+DATA_PATH = os.path.join("data", "FAQ")
 
 
 def main():
@@ -31,14 +31,69 @@ def load_documents():
     return document_loader.load()
 
 
-def split_documents(documents: list[Document]):
-    text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1500,
-        chunk_overlap=200,
-        length_function=len,
-        is_separator_regex=False,
-    )
-    return text_splitter.split_documents(documents)
+def split_documents(documents: list[Document], mode="faq"):
+    if mode == "handbook":
+        text_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=1500,
+            chunk_overlap=200,
+            length_function=len,
+            is_separator_regex=False,
+        )
+        chunks = text_splitter.split_documents(documents)
+        for chunk in chunks:
+            chunk.metadata["source_name"] = os.path.basename(
+                chunk.metadata.get("source", "Unknown document")
+            )
+        return chunks
+
+    chunks = []
+    
+    for doc in documents:
+        content = doc.page_content
+        # Split by bullet points () which indicate new Q&A pairs
+        qa_pairs = content.split('')
+        
+        for qa_pair in qa_pairs:
+            qa_pair = qa_pair.strip()
+            if qa_pair:
+                # Try to separate question and answer more cleanly
+                lines = qa_pair.split('\n')
+                question = ""
+                answer = ""
+                
+                # Find the question (line ending with ?)
+                for i, line in enumerate(lines):
+                    line = line.strip()
+                    if line.endswith('?'):
+                        question = line
+                        # Everything after the question is the answer
+                        answer = '\n'.join(lines[i+1:]).strip()
+                        break
+                
+                if question and answer:
+                    # Create a clean Q&A chunk
+                    metadata = dict(doc.metadata)
+                    metadata["source_name"] = os.path.basename(
+                        metadata.get("source", "Unknown document")
+                    )
+                    chunk = Document(
+                        page_content=f"Question: {question}\nAnswer: {answer}",
+                        metadata=metadata
+                    )
+                    chunks.append(chunk)
+                elif qa_pair:
+                    # Fallback for any remaining content
+                    metadata = dict(doc.metadata)
+                    metadata["source_name"] = os.path.basename(
+                        metadata.get("source", "Unknown document")
+                    )
+                    chunk = Document(
+                        page_content=qa_pair,
+                        metadata=metadata
+                    )
+                    chunks.append(chunk)
+    
+    return chunks
 
 
 def add_to_chroma(chunks: list[Document]):

@@ -1,72 +1,57 @@
+# NUST Help Bot
 
-# NUST FAQs RAG Chatbot
+A local Streamlit chatbot for answering questions from NUST FAQs and academic handbooks. It uses Ollama for local language generation and embeddings, so documents remain on the local machine.
 
-A local, privacy-first Retrieval-Augmented Generation (RAG) chatbot for answering questions based on NUST's FAQ PDFs. Powered by Ollama (DeepSeek R1 1.5B), LangChain, and Streamlit.
+## Run on Windows
 
----
+1. Install [Ollama](https://ollama.com/download) once.
+2. Place the project folder on the computer, including the `data` folders.
+3. Double-click `START_NUST_BOT.bat`.
+4. The launcher prepares portable Python, installs `requirements.txt`, checks Ollama, downloads the required models, starts Streamlit, and opens `http://localhost:8501`.
 
-## Features
+Keep the `NUST Help Bot Server` window open while using the application. The first run can take several minutes because Python packages and Ollama models may need to download.
 
-- **Accurate, FAQ-based answers:** Only responds using the provided NUST FAQ PDFs.  
-- **Modern Chat UI:** ChatGPT-style interface via Streamlit.  
-- **Private & Local:** No data leaves your machine. Runs fully offline with Ollama.  
-- **No Hallucination:** Strict prompt and retrieval settings to avoid made-up answers.
+## What We Built
 
----
+- **Multiple knowledge bases:** FAQ, UG, PG, and MBBS documents are stored in separate Chroma databases.
+- **PDF filtering:** Handbook questions can be limited to selected files from the sidebar.
+- **Hybrid retrieval:** semantic Chroma similarity search is combined with a lightweight BM25 keyword search. Results are normalized, weighted, reranked, and the best chunks are passed to the model.
+- **Grounded answers:** prompts instruct the model to use only retrieved document context. Handbook answers also include document and page references.
+- **Local AI:** `deepseek-r1:1.5b` generates answers and `nomic-embed-text` creates embeddings through Ollama.
+- **Streamlit interface:** the app provides responsive chat, knowledge-base controls, category-specific handbook selections, and recoverable service errors.
 
-## Quickstart
+## Project Layout
 
-### 1. Prerequisites
-
-- Python 3.10+  
-- [Ollama](https://ollama.com/) installed and running locally  
-- DeepSeek R1 1.5B model pulled: `ollama pull deepseek-r1:1.5b`
-
-### 2. Install dependencies
-
-```bash
-pip install -r requirements.txt
+```text
+app.py                  Streamlit interface
+db_utils.py             Knowledge-base discovery and Chroma setup
+hybrid_retrieval.py     Vector plus BM25 retrieval and reranking
+query_data.py           Prompting and Ollama response generation
+populate_database.py    PDF loading and document chunking
+requirements.txt        Python dependencies installed by the launcher
+START_NUST_BOT.bat      Windows setup and startup script
+data/                   Source FAQ and handbook PDFs
+chroma_FAQ/             FAQ vector database
+chroma_UG/              UG vector database
 ```
 
-### 3. Prepare your data
+## Manual Development Run
 
-- Place your NUST FAQ PDFs in the `data/` folder.  
-- Remove any unrelated PDFs.
+With Python 3.10 or newer and Ollama available:
 
-### 4. Populate the database
-
-```bash
-python populate_database.py --reset
-```
-
-### 5. Start the chat UI
-
-```bash
+```powershell
+python -m pip install -r requirements.txt
+ollama pull deepseek-r1:1.5b
+ollama pull nomic-embed-text
 streamlit run app.py
 ```
 
-- Open [http://localhost:8501](http://localhost:8501) in your browser.
-
----
-
-## Usage
-
-- Type your question about NUST FAQs in the chat.  
-- The bot will respond only using information from your PDF files, with reference numbers for verification.
-
----
+The app opens at `http://localhost:8501`. Existing Chroma databases are reused; missing category databases are built from the PDFs when first selected.
 
 ## Troubleshooting
 
-- **Ollama not found:** Ensure Ollama is installed and running (`ollama serve`).  
-- **Model not found:** Run `ollama pull deepseek-r1:1.5b`.  
-- **No answers returned:** Ensure your PDFs are in `data/` and the database is populated.  
-- **Deprecation warnings:** This project uses the latest LangChain packages as of March 2026.
+- Check Ollama with `ollama list` and start it with `ollama serve` if needed.
+- If the browser does not open, visit `http://localhost:8501` manually.
+- If port 8501 is busy, stop the other Streamlit process before running the batch file.
 
----
-
-## Credits
-
-- Built with [LangChain](https://www.langchain.com/), [Ollama](https://ollama.com/), [Streamlit](https://streamlit.io/), [DeepSeek R1 1.5B](https://huggingface.co/deepseek-ai/DeepSeek-V2), and [PyPDF](https://pypdf.readthedocs.io/).
-
----
+Developed at HPC Lab, NUST-SEECS.
